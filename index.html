@@ -414,8 +414,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const MODELO = './modelo/vendedora_v4.glb';
-const STORAGE_KEY = 'motf_vendedora_cores_v1';
+const MODELO = './modelo/vendedora_v5.glb';
+const STORAGE_KEY = 'motf_vendedora_cores_v2';
 const ALVO = new THREE.Vector3(0, 1.0, 0);
 
 const PALETA = [
@@ -440,17 +440,17 @@ const PALETA = [
 const COR_POR_HEX = Object.fromEntries(PALETA.map((c) => [c.hex.toUpperCase(), c]));
 
 const PARTES = [
-  { id: 'cabeca',   nome: 'Cabeça',     padrao: '#FEE8C3', match: (n, m) => n === 'Cabeca' && m === 'creme' },
-  { id: 'toldo',    nome: 'Toldo',      padrao: '#FAADA5', match: (n, m) => n === 'Cabeca' && m === 'coral' },
-  { id: 'placa',    nome: 'Placa SHOP', padrao: '#A6F5D8', match: (n, m) => n === 'Cabeca' && m === 'menta' },
-  { id: 'moldura',  nome: 'Moldura',    padrao: '#66747F', match: (n, m) => n === 'Cabeca' && m === 'cinza_escuro' },
-  { id: 'vidro',    nome: 'Vidro',      padrao: '#B7E7F3', match: (n, m) => n === 'Cabeca' && m === 'azul_ceu' },
-  { id: 'camisola', nome: 'Camisola',   padrao: '#D5BCFE', match: (n, m) => n === 'Tronco' && m === 'lilas' },
-  { id: 'avental',  nome: 'Avental',    padrao: '#B6EEA7', match: (n, m) => n === 'Tronco' && m === 'verde' },
-  { id: 'bolso',    nome: 'Bolso',      padrao: '#A6F5D8', match: (n, m) => n === 'Tronco' && m === 'menta' },
-  { id: 'punhos',   nome: 'Punhos',     padrao: '#FFCFA1', match: (n, m) => (n === 'Mao_Aceno' || n === 'Mao_Baixo') && m === 'pessego' },
-  { id: 'luvas',    nome: 'Luvas',      padrao: '#FFF699', match: (n, m) => (n === 'Mao_Aceno' || n === 'Mao_Baixo') && m === 'amarelo' },
-  { id: 'calcas',   nome: 'Calças',     padrao: '#A1C4FC', match: (n, m) => (n === 'Perna_D' || n === 'Perna_E' || n === 'Tronco') && m === 'azul' },
+  { id: 'cabeca',   nome: 'Cabeça',     padrao: '#FEE8C3', match: (_n, m) => m === 'part_cabeca' },
+  { id: 'toldo',    nome: 'Toldo',      padrao: '#FAADA5', match: (_n, m) => m === 'part_toldo' },
+  { id: 'placa',    nome: 'Placa SHOP', padrao: '#FFF699', match: (_n, m) => m === 'part_placa' },
+  { id: 'moldura',  nome: 'Moldura',    padrao: '#66747F', match: (_n, m) => m === 'part_moldura' },
+  { id: 'vidro',    nome: 'Vidro',      padrao: '#B7E7F3', match: (_n, m) => m === 'part_vidro' },
+  { id: 'camisola', nome: 'Camisola',   padrao: '#DDDDDD', match: (_n, m) => m === 'part_camisola' },
+  { id: 'avental',  nome: 'Avental',    padrao: '#66747F', match: (_n, m) => m === 'part_avental' },
+  { id: 'bolso',    nome: 'Bolso',      padrao: '#D2C09A', match: (_n, m) => m === 'part_bolso' },
+  { id: 'punhos',   nome: 'Punhos',     padrao: '#E9ED98', match: (_n, m) => m === 'part_punhos' },
+  { id: 'luvas',    nome: 'Luvas',      padrao: '#FFF699', match: (_n, m) => m === 'part_luvas' },
+  { id: 'calcas',   nome: 'Calças',     padrao: '#A1C4FC', match: (_n, m) => m === 'part_calcas' },
 ];
 
 const estado = {
