@@ -102,13 +102,13 @@
   .dica {
     position: absolute;
     left: 50%;
-    bottom: 14px;
+    bottom: 62px;
     transform: translateX(-50%);
     background: rgba(46, 51, 56, 0.84);
     color: #FFFFFF;
     border-radius: 999px;
-    padding: 7px 14px;
-    font-size: 13px;
+    padding: 6px 14px;
+    font-size: 12.5px;
     font-weight: 600;
     white-space: nowrap;
     pointer-events: none;
@@ -116,6 +116,40 @@
     z-index: 4;
   }
   .dica.oculta { opacity: 0; }
+
+  /* Barra de animacoes no palco 3D */
+  .anim-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    padding: 4px;
+    z-index: 5;
+    backdrop-filter: blur(4px);
+  }
+  .anim-btn {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    padding: 6px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+  }
+  .anim-btn:active { transform: scale(0.96); }
+  .anim-btn.ativa {
+    background: var(--accent);
+    border-color: var(--ink);
+  }
 
   #aviso {
     position: absolute;
@@ -358,6 +392,9 @@
     .brand { display: none; }
     .top-bar { justify-content: flex-end; }
     .pill-btn { font-size: 12.5px; padding: 6px 12px; }
+    .anim-bar { bottom: 10px; padding: 3px; gap: 4px; }
+    .anim-btn { font-size: 12px; padding: 5px 11px; }
+    .dica { bottom: 54px; font-size: 11.5px; }
   }
 </style>
 <script type="importmap">
@@ -379,6 +416,11 @@
       </div>
     </div>
     <div id="dica" class="dica">Arrasta para rodar · Toca numa peça para pintar</div>
+    <div id="anim-bar" class="anim-bar" role="group" aria-label="Animações da personagem">
+      <button class="anim-btn ativa" type="button" data-anim="Idle" aria-pressed="true">✔ Parada</button>
+      <button class="anim-btn" type="button" data-anim="Walk" aria-pressed="false">Andar</button>
+      <button class="anim-btn" type="button" data-anim="Wave" aria-pressed="false">Acenar</button>
+    </div>
     <div id="aviso">A carregar a personagem 3D…</div>
   </div>
 
@@ -414,7 +456,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const MODELO = './modelo/vendedora_v5.glb';
+const MODELO = './modelo/vendedora_v6_anim.glb';
 const STORAGE_KEY = 'motf_vendedora_cores_v2';
 const ALVO = new THREE.Vector3(0, 1.0, 0);
 
@@ -457,11 +499,18 @@ const estado = {
   carregado: false,
   erro: null,
   parteAtiva: 'cabeca',
+  animAtiva: 'Idle',
+  animacoes: [],
   cores: Object.fromEntries(PARTES.map((p) => [p.id, p.padrao])),
   materiaisPorParte: Object.fromEntries(PARTES.map((p) => [p.id, []])),
   meshesPintaveis: [],
 };
 window.__estado = estado;
+
+const ANIM_ROTULOS = { Idle: 'Parada', Walk: 'Andar', Wave: 'Acenar' };
+let mixer = null;
+const acoes = {};
+const relogio = new THREE.Clock();
 
 const palco = document.getElementById('palco');
 const aviso = document.getElementById('aviso');
@@ -560,7 +609,7 @@ controlos.maxPolarAngle = Math.PI * 0.62;
 function distanciaInicial() {
   const vfov = THREE.MathUtils.degToRad(camara.fov);
   const compacto = palco.clientHeight < 560;
-  const alturaAlvo = compacto ? 2.85 : 2.48;
+  const alturaAlvo = compacto ? 3.05 : 2.55;
   const porAltura = (alturaAlvo / 2) / Math.tan(vfov / 2);
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camara.aspect);
   const porLargura = (1.6 / 2) / Math.tan(hfov / 2);
@@ -570,7 +619,7 @@ function distanciaInicial() {
 function vista(nome) {
   const d = distanciaInicial();
   const compacto = palco.clientHeight < 560;
-  const alvoY = compacto ? 1.08 : ALVO.y;
+  const alvoY = compacto ? 0.96 : ALVO.y;
   const ang = { frente: 0, tres_quartos_esq: -Math.PI / 4, tres_quartos_dir: Math.PI / 4, costas: Math.PI }[nome] ?? 0;
   const alt = nome === 'frente' || nome === 'costas' ? 0.05 : 0.55;
   camara.position.set(Math.sin(ang) * d, alvoY + alt, Math.cos(ang) * d);
@@ -682,6 +731,46 @@ for (const c of PALETA) {
   coresGrid.appendChild(btn);
 }
 atualizarUI();
+
+// ---------- animacoes (Parada / Andar / Acenar) ----------
+function atualizarBotoesAnim() {
+  for (const btn of document.querySelectorAll('.anim-btn')) {
+    const id = btn.dataset.anim;
+    const ativa = id === estado.animAtiva;
+    btn.classList.toggle('ativa', ativa);
+    btn.setAttribute('aria-pressed', ativa ? 'true' : 'false');
+    btn.textContent = (ativa ? '✔ ' : '') + (ANIM_ROTULOS[id] || id);
+  }
+}
+
+function ativarAnimacao(nome, imediata = false) {
+  if (!acoes[nome]) return;
+  const ant = acoes[estado.animAtiva];
+  const prox = acoes[nome];
+  estado.animAtiva = nome;
+  atualizarBotoesAnim();
+  if (ant && ant !== prox) {
+    if (imediata) {
+      ant.stop();
+    } else {
+      ant.fadeOut(0.22);
+    }
+  }
+  prox.reset();
+  if (imediata) {
+    prox.setEffectiveWeight(1).play();
+  } else {
+    prox.setEffectiveWeight(1).fadeIn(0.22).play();
+  }
+}
+window.__ativarAnimacao = ativarAnimacao;
+
+for (const btn of document.querySelectorAll('.anim-btn')) {
+  btn.addEventListener('click', () => {
+    esconderDica();
+    ativarAnimacao(btn.dataset.anim);
+  });
+}
 
 // ---------- acoes dos botoes ----------
 document.getElementById('centrar').addEventListener('click', () => vista('frente'));
@@ -842,11 +931,12 @@ function encontrarNoPeca(obj) {
   return '';
 }
 
-// ---------- carregar GLB e clonar materiais por parte ----------
+// ---------- carregar GLB, clonar materiais por parte e ligar animacoes ----------
 new GLTFLoader().load(MODELO, (gltf) => {
   const clones = {};
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
+    o.frustumCulled = false;
     const noPeca = encontrarNoPeca(o);
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     const novos = mats.map((m) => {
@@ -876,6 +966,22 @@ new GLTFLoader().load(MODELO, (gltf) => {
   });
 
   cena.add(gltf.scene);
+
+  if (gltf.animations && gltf.animations.length > 0) {
+    mixer = new THREE.AnimationMixer(gltf.scene);
+    for (const clip of gltf.animations) {
+      const act = mixer.clipAction(clip);
+      act.setLoop(THREE.LoopRepeat, Infinity);
+      acoes[clip.name] = act;
+      estado.animacoes.push(clip.name);
+    }
+    if (acoes.Idle) {
+      ativarAnimacao('Idle', true);
+    } else {
+      ativarAnimacao(gltf.animations[0].name, true);
+    }
+  }
+
   aviso.style.display = 'none';
   estado.carregado = true;
 }, undefined, (erro) => {
@@ -886,6 +992,8 @@ new GLTFLoader().load(MODELO, (gltf) => {
 
 // ---------- ciclo de animacao ----------
 renderer.setAnimationLoop(() => {
+  const dtFrame = Math.min(relogio.getDelta(), 0.05);
+  if (mixer) mixer.update(dtFrame);
   if (pulso) {
     const dt = (performance.now() - pulso.inicio) / 260;
     const mats = estado.materiaisPorParte[pulso.parteId] || [];
